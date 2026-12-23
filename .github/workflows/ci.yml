@@ -41,7 +41,12 @@ jobs:
       - name: Secrets in git history (gitleaks)
         run: docker run --rm -v "$PWD:/repo" "$GITLEAKS" git /repo --redact --no-banner
       - name: Python dependency CVEs (pip-audit)
-        run: pipx run pip-audit==2.10.1 --progress-spinner off -r requirements-ci.txt -r requirements.txt
+        # CVE-2026-137940 (published 2026-12-22): Pillow's ImageMath crashes on INT32_MIN / -1. Every release up to
+        # 13.0.0, the latest, is affected. It is excepted while this repo does not use ImageMath, which the first line
+        # checks. Remove the exception once a fixed Pillow is released.
+        run: |
+          if git grep -n ImageMath -- '*.py'; then echo "ImageMath is used: the exception below no longer holds"; exit 1; fi
+          pipx run pip-audit==2.10.1 --progress-spinner off --ignore-vuln CVE-2026-137940 -r requirements-ci.txt -r requirements.txt
       - name: SAST (Semgrep; ERROR-severity findings fail the job)
         run: >
           pipx run semgrep==1.181.0 scan --metrics=off --error --severity ERROR
